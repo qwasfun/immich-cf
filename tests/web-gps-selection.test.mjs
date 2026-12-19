@@ -33,3 +33,14 @@ test('有效定位被手动清除后离开有 GPS 结果，未设筛选和仍匹
   assert.equal(hasPhotoCoordinates({ latitude: 91, longitude: 0 }), false);
   assert.equal(hasPhotoCoordinates({ latitude: 1, longitude: NaN }), false);
 });
+
+test('提取结果晚于批量确认框时，废弃包含已移出项的目标，保留无关操作', () => {
+  const selected = new Set(['a', 'b']);
+  const locations = new Map([['a', true]]);
+  assert.equal(
+    reconcilePhotoLocations('false', locations, selected, ['a', 'b']).dismissAction,
+    true,
+  );
+  assert.equal(reconcilePhotoLocations('false', locations, selected, ['b']).dismissAction, false);
+  assert.equal(reconcilePhotoLocations('false', locations, selected).dismissAction, false);
+});

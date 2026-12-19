@@ -30,6 +30,7 @@ export function reconcilePhotoLocations(
   filter: string,
   locations: ReadonlyMap<string, boolean>,
   selected: ReadonlySet<string>,
+  targets: readonly string[] = [],
 ) {
   if (filter === 'all') return null;
   const excluded = new Set<string>();
@@ -39,5 +40,5 @@ export function reconcilePhotoLocations(
   if (!excluded.size) return null;
   const next = new Set(selected);
   for (const id of excluded) next.delete(id);
-  return { excluded, selected: next };
+  return { excluded, selected: next, dismissAction: targets.some((id) => excluded.has(id)) };
 }

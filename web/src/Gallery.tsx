@@ -513,9 +513,11 @@ export function Gallery({
   // Reconcile all photos viewed before restoring the list and month counts.
   useLayoutEffect(() => {
     if (opened || !locations.size) return;
-    const change = reconcilePhotoLocations(query.hasCoordinates, locations, selected);
+    const change = reconcilePhotoLocations(query.hasCoordinates, locations, selected, targets);
     setLocations(new Map());
     if (change) {
+      // A late extraction can invalidate a batch confirmation opened after closing the viewer.
+      if (change.dismissAction) close();
       setSelected(change.selected);
       timeline.refreshAfterExclusion(change.excluded, viewerAnchor.current);
     }
@@ -692,7 +694,10 @@ export function Gallery({
     setSelected(new Set());
     changed(message);
   };
-  const close = () => setDialog('');
+  function close() {
+    setDialog('');
+    setTargets([]);
+  }
   return (
     <div ref={timeline.root} className={timeline.enabled ? 'timeline-gallery' : undefined}>
       <div className="page-heading">
