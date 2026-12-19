@@ -80,17 +80,28 @@ export async function labels(
     field('version', '照片列表版本', '请刷新编辑窗口，核对后重新保存');
   const found = await snapshot(db, identity, ids);
   if (inspect) {
-    const first = photoTags(JSON.parse(found.rows[0]!.tags)),
-      common = first.filter((name) =>
-        found.rows.every((row) =>
-          JSON.parse(row.tags).some((other: string) => tagKey(other) === tagKey(name)),
-        ),
-      );
+    const coverage = new Map<string, { name: string; count: number }>();
+    for (const row of found.rows) {
+      for (const name of photoTags(JSON.parse(row.tags))) {
+        const key = tagKey(name);
+        const entry = coverage.get(key);
+        if (entry) entry.count++;
+        else coverage.set(key, { name, count: 1 });
+      }
+    }
+    const commonTags: string[] = [];
+    const partialTags = [];
+    for (const tag of coverage.values()) {
+      if (tag.count === ids.length) commonTags.push(tag.name);
+      else partialTags.push(tag);
+    }
+    partialTags.sort((a, b) => b.count - a.count);
     await authenticate(request, db);
     return Response.json({
       version: found.version,
       count: ids.length,
-      commonTags: common,
+      commonTags,
+      partialTags,
       rating: found.rows[0]!.rating,
       ratingMixed: found.rows.some((row) => row.rating !== found.rows[0]!.rating),
     });

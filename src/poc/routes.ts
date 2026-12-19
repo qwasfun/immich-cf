@@ -159,7 +159,7 @@ async function dispatch(
     });
   if (path === '/api/server/config') {
     const initialized = !!(await db
-      .prepare('SELECT id FROM users WHERE disabled = 0 LIMIT 1')
+      .prepare("SELECT 1 FROM project_metadata WHERE key='setup_complete' AND value='1'")
       .first());
     return Response.json({
       externalDomain: '',

@@ -1747,6 +1747,31 @@ main {
   font-size: 12px;
 }
 
+.partial-tags {
+  margin: 2px 0;
+}
+
+.partial-tags button {
+  min-height: 34px;
+}
+
+.partial-tags button[aria-pressed='false'] {
+  background: var(--surface-subtle);
+  border-color: var(--border);
+  color: var(--text-secondary);
+}
+
+.partial-tags button span:last-child {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.partial-tag-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .label-rating {
   margin-top: 16px;
 }
@@ -2632,6 +2657,7 @@ main {
 }
 
 .album-card {
+  position: relative;
   min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -2662,6 +2688,30 @@ main {
   align-items: center;
   justify-content: center;
   color: #96a5c6;
+}
+
+.album-card .album-pin {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 1;
+  border-radius: 50%;
+  background: var(--surface-glass);
+  box-shadow: var(--shadow-sm);
+}
+
+.album-card .album-pin:hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--blue-hover);
+}
+
+.album-card .album-pin[aria-pressed='true'] {
+  background: var(--blue-hover);
+  color: white;
+}
+
+.album-card .album-pin[aria-pressed='true'] svg {
+  fill: currentColor;
 }
 
 .album-card:hover .album-cover img {
