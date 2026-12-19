@@ -3797,6 +3797,7 @@ test('照片标签评分单张保存、标签规范去重、组合筛选与导�
   assert.deepEqual(JSON.parse(exported.page.items[0].tags), item.tags);
   const snapshot = await inspectLabels(u, [a.id]);
   assert.deepEqual(snapshot.commonTags, item.tags);
+  assert.deepEqual(snapshot.partialTags, []);
   assert.equal(snapshot.rating, 4);
   const noop = await writeLabels(
     u,
@@ -3806,6 +3807,50 @@ test('照片标签评分单张保存、标签规范去重、组合筛选与导�
   );
   assert.equal((await noop.json()).changed, 0);
   assert.equal((await inspectLabels(u, [a.id])).version, snapshot.version);
+});
+test('批量标签按所选照片统计部分覆盖，补齐只改缺失项并保留其他标签和评分', async () => {
+  const u = await user(),
+    a = await seed(u),
+    b = await seed(u),
+    c = await seed(u),
+    other = await seed(u),
+    ids = [a.id, b.id, c.id];
+  await writeLabels(u, [a.id], {
+    tagAction: 'add',
+    tags: ['共有', 'Ｔｒａｖｅｌ', '海边'],
+    rating: 5,
+  });
+  await writeLabels(u, [b.id], { tagAction: 'add', tags: ['共有', 'travel'], rating: 3 });
+  await writeLabels(u, [c.id], { tagAction: 'add', tags: ['共有'] });
+  await writeLabels(u, [other.id], { tagAction: 'add', tags: ['travel', '未选标签'] });
+  const before = await inspectLabels(u, [...ids, a.id]);
+  assert.equal(before.count, 3);
+  assert.deepEqual(before.commonTags, ['共有']);
+  assert.deepEqual(
+    before.partialTags.map(({ name, count }) => [name.toLowerCase(), count]),
+    [
+      ['travel', 2],
+      ['海边', 1],
+    ],
+  );
+  assert.equal(before.ratingMixed, true);
+  const fill = { tagAction: 'add', tags: [before.partialTags[0].name] };
+  const saved = await writeLabels(u, ids, fill, before.version);
+  assert.deepEqual(await saved.json(), { processed: 3, changed: 1, unchanged: 2 });
+  const after = await inspectLabels(u, ids);
+  assert.deepEqual(
+    after.commonTags.map((tag) => tag.toLowerCase()),
+    ['travel', '共有'],
+  );
+  assert.deepEqual(after.partialTags, [{ name: '海边', count: 1 }]);
+  assert.equal((await writeLabels(u, ids, fill, before.version)).status, 409);
+  const photos = (await taggedPhotos(u, 'tag=travel')).items;
+  assert.deepEqual(photos.find((p) => p.id === a.id).tags, ['Travel', '共有', '海边']);
+  assert.deepEqual(photos.find((p) => p.id === b.id).tags, ['travel', '共有']);
+  assert.deepEqual(
+    ids.map((id) => photos.find((p) => p.id === id).rating),
+    [5, 3, null],
+  );
 });
 test('照片标签评分批量追加/移除/替换/清空与不修改评分，超限整批拒绝', async () => {
   const u = await user(),
@@ -3902,6 +3947,11 @@ test('照片标签评分字段错误、字面特殊标签和跨账号/跨站/回
     403,
   );
   assert.equal((await call(root + '/labels/inspect', null, 'POST', { ids: [a.id] })).status, 401);
+  for (const id of [foreign.id, trash.id, hidden.id]) {
+    const response = await call(root + '/labels/inspect', u, 'POST', { ids: [a.id, id] });
+    assert.equal(response.status, 404);
+    assert.equal('partialTags' in (await response.json()), false);
+  }
   await writeLabels(u, [a.id], {
     tagAction: 'add',
     tags: ['100%_literal', "O'Brien/标签", '😀'.repeat(32)],
