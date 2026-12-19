@@ -30,7 +30,16 @@ test('地图新开区域沿用地图当前筛选，历史条目仍可恢复该�
   const state = await import(source + '#map-entry');
   state.timelineAccount('map-owner');
   const stored = {
-    query: { q: '旧筛选', from: '', to: '', type: 'all', order: 'newest', tag: '', rating: 'all' },
+    query: {
+      q: '旧筛选',
+      from: '',
+      to: '',
+      type: 'all',
+      order: 'newest',
+      tag: '',
+      rating: 'all',
+      hasCoordinates: 'all',
+    },
     anchor: null,
   };
   state.saveTimeline('map-owner', 'old-entry', 'map:bounds', stored);
@@ -39,7 +48,16 @@ test('地图新开区域沿用地图当前筛选，历史条目仍可恢复该�
   assert.deepEqual(state.readTimeline('map-owner', 'new-entry', 'map:bounds'), stored);
 });
 const saved = {
-  query: { q: '旅行', from: '', to: '', type: 'jpeg', order: 'oldest', tag: '', rating: 'all' },
+  query: {
+    q: '旅行',
+    from: '',
+    to: '',
+    type: 'jpeg',
+    order: 'oldest',
+    tag: '',
+    rating: 'all',
+    hasCoordinates: 'all',
+  },
   anchor: {
     id: 'b230a5f8-adbb-43ba-8696-e93f811af9cd',
     time: '2021-06-10T10:00:00.000Z',
@@ -57,9 +75,13 @@ test('时间线刷新保留同账号位置和筛选，切换账号、退出及�
   reload.timelineAccount('alice');
   assert.deepEqual(reload.readTimeline('alice', 'entry', 'photos:'), saved);
   assert.deepEqual(reload.readTimeline('alice', 'new-navigation-entry', 'photos:'), saved);
+  const missing = { ...saved, query: { ...saved.query, hasCoordinates: 'false' } };
+  first.saveTimeline('alice', 'no-gps', 'photos:', missing);
+  assert.deepEqual(reload.readTimeline('alice', 'no-gps', 'photos:'), missing);
   const legacyQuery = { ...saved.query };
   delete legacyQuery.tag;
   delete legacyQuery.rating;
+  delete legacyQuery.hasCoordinates;
   first.saveTimeline('alice', 'legacy', 'photos:', { ...saved, query: legacyQuery });
   const legacy = await import(source + '#legacy');
   legacy.timelineAccount('alice');

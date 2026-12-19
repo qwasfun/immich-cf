@@ -735,6 +735,7 @@ export function Gallery({
         initialQuery={query}
         disabled={busy}
         trash={view === 'trash'}
+        locatedOnly={view === 'map'}
         extraActions={
           <div className="gallery-view-controls" role="group" aria-label="视图布局控制">
             <div className="segmented-control" role="group" aria-label="网格大小">

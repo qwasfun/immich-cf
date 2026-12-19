@@ -7,6 +7,7 @@ export interface PhotoQuery {
   order: string;
   tag: string;
   rating: string;
+  hasCoordinates: string;
 }
 
 export const emptyPhotoQuery: PhotoQuery = {
@@ -17,6 +18,7 @@ export const emptyPhotoQuery: PhotoQuery = {
   order: 'newest',
   tag: '',
   rating: 'all',
+  hasCoordinates: 'all',
 };
 
 export class PhotoQueryError extends Error {
@@ -48,6 +50,8 @@ export function photoQuery(params: URLSearchParams): PhotoQuery {
     )
   )
     throw new PhotoQueryError('rating', '评分筛选：请选择未评分、1～5 星或最低星级');
+  if (!['all', 'true', 'false'].includes(query.hasCoordinates))
+    throw new PhotoQueryError('hasCoordinates', 'GPS 筛选：请选择全部、有 GPS 或无 GPS');
   if (query.q.length > 100)
     throw new PhotoQueryError('q', '文件名：最多填写 100 个字符，请缩短搜索内容');
   for (const key of ['from', 'to'] as const) {
@@ -80,6 +84,7 @@ const queryLabels: Record<keyof PhotoQuery, string> = {
   order: '排序',
   tag: '标签',
   rating: '评分',
+  hasCoordinates: 'GPS 筛选',
 };
 
 export function photoQueryParams(query: PhotoQuery): URLSearchParams {
@@ -98,5 +103,6 @@ export const hasPhotoFilters = (query: PhotoQuery) =>
     query.to ||
     query.type !== 'all' ||
     query.tag ||
-    (query.rating && query.rating !== 'all')
+    (query.rating && query.rating !== 'all') ||
+    query.hasCoordinates !== 'all'
   );

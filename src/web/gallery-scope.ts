@@ -4,7 +4,7 @@ import { uuid } from './common';
 import { photoQuery, photoQueryParams, PhotoQueryError } from './gallery-query';
 import { MemoryDateError, memoryContext, memoryDayRanges, memoryDate } from '../memory-date';
 import { PhotoTimeError } from '../photo-time';
-import { mapScope } from './map-scope';
+import { mapScope, validCoordinates } from './map-scope';
 
 export function galleryScope(params: URLSearchParams, identity: Identity, extras: string[]) {
   const view = params.get('view') ?? 'photos';
@@ -18,6 +18,7 @@ export function galleryScope(params: URLSearchParams, identity: Identity, extras
     'order',
     'tag',
     'rating',
+    'hasCoordinates',
     ...(view === 'memories' ? ['memoryDate', 'memoryYear', 'timeZone'] : []),
     ...(view === 'map' ? ['mapView', 'bounds'] : []),
     ...extras,
@@ -50,6 +51,12 @@ export function galleryScope(params: URLSearchParams, identity: Identity, extras
   if (location) {
     where += ' AND ' + location.where;
     args.push(...location.args);
+    if (query.hasCoordinates === 'false') where += ' AND 0';
+  } else if (query.hasCoordinates === 'true') {
+    where += ' AND ' + validCoordinates;
+  } else if (query.hasCoordinates === 'false') {
+    // Missing EXIF fields yield SQL NULL, so NOT alone would drop unread photos.
+    where += ` AND (${validCoordinates}) IS NOT TRUE`;
   }
   if (view === 'memories') {
     try {

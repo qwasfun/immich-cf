@@ -9,6 +9,9 @@ const coordinate = (
 export const geoLatitude = '(' + coordinate('latitude') + ')';
 export const geoLongitude = '(' + coordinate('longitude') + ')';
 
+export const validCoordinates = `(${coordinate('latitude', true)}) IN('integer','real') AND ${geoLatitude} BETWEEN -90 AND 90
+    AND (${coordinate('longitude', true)}) IN('integer','real') AND ${geoLongitude} BETWEEN -180 AND 180`;
+
 export function mapScope(params: URLSearchParams) {
   const view = params.get('mapView') ?? 'library';
   if (!mapViews.includes(view as MapView))
@@ -20,8 +23,7 @@ export function mapScope(params: URLSearchParams) {
     if (error instanceof GeoError) throw new HttpError(400, error.message, error.field);
     throw error;
   }
-  let where = `(${coordinate('latitude', true)}) IN('integer','real') AND ${geoLatitude} BETWEEN -90 AND 90
-    AND (${coordinate('longitude', true)}) IN('integer','real') AND ${geoLongitude} BETWEEN -180 AND 180`;
+  let where = validCoordinates;
   const args: number[] = [];
   if (bounds) {
     where += ` AND ${geoLatitude}>=? AND ${geoLatitude}<=? AND ((${geoLongitude}>=? ${bounds.west <= bounds.east ? 'AND' : 'OR'} ${geoLongitude}<=?)${bounds.east === 180 ? ` OR ${geoLongitude}=-180` : ''}${bounds.west === -180 ? ` OR ${geoLongitude}=180` : ''})`;

@@ -16,6 +16,8 @@ function scopeText(scope: string, sourceName?: string) {
     filters = [];
   if (params.get('q')) filters.push('文件名：' + params.get('q'));
   if (params.get('tag')) filters.push('标签：' + params.get('tag'));
+  if (params.get('hasCoordinates') === 'false') filters.push('无 GPS');
+  if (params.get('hasCoordinates') === 'true') filters.push('有 GPS');
   if (params.get('type'))
     filters.push(
       '照片类型：' +
@@ -36,7 +38,7 @@ function scopeText(scope: string, sourceName?: string) {
   return [sourceName ?? sourceNames[params.get('mapView') ?? 'library'], ...filters].join(' · ');
 }
 export function GpsReader({
-  scope,
+  scope: baseScope,
   close,
   updated,
 }: {
@@ -44,6 +46,8 @@ export function GpsReader({
   close: () => void;
   updated: () => void;
 }) {
+  const [missingOnly, setMissingOnly] = useState(false);
+  const scope = missingOnly ? baseScope + '&hasCoordinates=false' : baseScope;
   const [job, setJob] = useState<GpsJob | null>(null),
     [plan, setPlan] = useState<GpsPlan | null>(null);
   const [error, setError] = useState(''),
@@ -62,7 +66,6 @@ export function GpsReader({
     live.current = true;
     controller.current = new AbortController();
     const timer = window.setInterval(() => setClock(Date.now()), 1000);
-    void load();
     return () => {
       live.current = false;
       running.current = false;
@@ -71,6 +74,9 @@ export function GpsReader({
       clearInterval(timer);
     };
   }, []);
+  useEffect(() => {
+    void load();
+  }, [scope]);
   // A paused/closed tab can still have one request finishing. Show its committed result.
   useEffect(() => {
     if (working || !job || job.leaseUntil <= clock) return;
@@ -85,8 +91,9 @@ export function GpsReader({
     return () => abort.abort();
   }, [clock, working, job?.id, job?.leaseUntil]);
   async function refreshPlan() {
+    const version = loadVersion.current;
     const result = await api<GpsPlan>(root + '/preview?' + scope);
-    if (live.current) setPlan(result);
+    if (live.current && version === loadVersion.current) setPlan(result);
   }
   async function load() {
     const version = ++loadVersion.current;
@@ -172,7 +179,7 @@ export function GpsReader({
     setWorking(false);
   }
   async function start() {
-    if (!plan) return;
+    if (!plan || plan.scope !== scope) return;
     setBusy(true);
     setError('');
     try {
@@ -342,7 +349,18 @@ export function GpsReader({
             </div>
           </section>
         )}
-        {!active && plan && (
+        {!active && (
+          <label className="checkbox-field">
+            <input
+              type="checkbox"
+              checked={missingOnly}
+              disabled={loading || busy || working}
+              onChange={(event) => setMissingOnly(event.target.checked)}
+            />
+            只读取当前无 GPS 的照片
+          </label>
+        )}
+        {!active && plan?.scope === scope && (
           <section className="gps-new-task">
             <h3>{job ? '按当前筛选开始新任务' : '准备读取'}</h3>
             <p className="muted">当前范围：{scopeText(scope, plan.sourceName)}</p>

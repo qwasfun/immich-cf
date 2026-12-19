@@ -45,43 +45,44 @@ function ratingLabel(rating: string) {
   return `仅 ${rating} 星`;
 }
 
+function advancedCount(query: PhotoQuery) {
+  return [
+    query.from || query.to,
+    query.type !== 'all',
+    query.tag,
+    query.rating !== 'all',
+    query.hasCoordinates !== 'all',
+  ].filter(Boolean).length;
+}
+
 export function PhotoFilters({
   apply,
   disabled = false,
   trash = false,
+  locatedOnly = false,
   initialQuery,
   extraActions,
 }: {
   apply: (query: PhotoQuery) => void;
   disabled?: boolean;
   trash?: boolean;
+  locatedOnly?: boolean;
   initialQuery?: PhotoQuery;
   extraActions?: ReactNode;
 }) {
   const id = useId();
   const [error, setError] = useState('');
   const [draft, setDraft] = useState(() => draftOf(initialQuery ?? emptyPhotoQuery));
-  const hasAdvanced = Boolean(
-    draft.from || draft.to || draft.type !== 'all' || draft.tag || draft.rating !== 'all',
-  );
-  const [expanded, setExpanded] = useState(hasAdvanced);
+  const activeAdvancedCount = advancedCount(draft);
+  const [expanded, setExpanded] = useState(activeAdvancedCount > 0);
 
   useEffect(() => {
     if (initialQuery) {
       const next = draftOf(initialQuery);
       setDraft(next);
-      if (next.from || next.to || next.type !== 'all' || next.tag || next.rating !== 'all') {
-        setExpanded(true);
-      }
+      if (advancedCount(next)) setExpanded(true);
     }
   }, [initialQuery]);
-
-  const activeAdvancedCount = [
-    draft.from || draft.to ? 1 : 0,
-    draft.type !== 'all' ? 1 : 0,
-    draft.tag ? 1 : 0,
-    draft.rating !== 'all' ? 1 : 0,
-  ].reduce((a, b) => a + b, 0);
 
   const isFiltered = initialQuery ? hasPhotoFilters(initialQuery) : hasPhotoFilters(draft);
 
@@ -94,13 +95,9 @@ export function PhotoFilters({
       end?.setDate(end.getDate() + 1);
       const query = photoQuery(
         photoQueryParams({
-          q: nextDraft.q,
+          ...nextDraft,
           from: nextDraft.from ? localDate(nextDraft.from, '拍摄开始日期').toISOString() : '',
           to: end?.toISOString() ?? '',
-          type: nextDraft.type,
-          order: nextDraft.order,
-          tag: nextDraft.tag,
-          rating: nextDraft.rating,
         }),
       );
       apply(query);
@@ -123,6 +120,7 @@ export function PhotoFilters({
           type = String(data.get('type') ?? 'all'),
           tag = String(data.get('tag') ?? ''),
           rating = String(data.get('rating') ?? 'all'),
+          hasCoordinates = String(data.get('hasCoordinates') ?? 'all'),
           order = String(data.get('order') ?? 'newest');
         setError('');
         try {
@@ -146,6 +144,7 @@ export function PhotoFilters({
               order,
               tag,
               rating,
+              hasCoordinates,
             }),
           );
           apply(query);
@@ -264,6 +263,19 @@ export function PhotoFilters({
                 类型：{typeLabels[draft.type] ?? draft.type} ×
               </button>
             )}
+            {draft.hasCoordinates !== 'all' && (
+              <button
+                type="button"
+                className="filter-pill"
+                onClick={() => {
+                  const next = { ...draft, hasCoordinates: 'all' };
+                  setDraft(next);
+                  submitDraft(next);
+                }}
+              >
+                {draft.hasCoordinates === 'true' ? '有 GPS' : '无 GPS'} ×
+              </button>
+            )}
             {draft.tag && (
               <button
                 type="button"
@@ -333,6 +345,21 @@ export function PhotoFilters({
                 <option value="heic">HEIC</option>
               </select>
             </label>
+            {!locatedOnly && (
+              <label className="field" htmlFor={`${id}-coordinates`}>
+                GPS 坐标
+                <select
+                  id={`${id}-coordinates`}
+                  name="hasCoordinates"
+                  value={draft.hasCoordinates}
+                  onChange={(e) => setDraft({ ...draft, hasCoordinates: e.target.value })}
+                >
+                  <option value="all">全部照片</option>
+                  <option value="true">有 GPS</option>
+                  <option value="false">无 GPS</option>
+                </select>
+              </label>
+            )}
             <label className="field" htmlFor={`${id}-tag`}>
               标签
               <input
@@ -373,6 +400,7 @@ export function PhotoFilters({
           </div>
           <p className="fine-print">
             搜索覆盖当前列表的全部照片；日期按本机时区筛选，包含结束日期当天。
+            {draft.hasCoordinates === 'false' && '无 GPS 包括尚未读取位置和已手动清除位置的照片。'}
           </p>
         </div>
       </fieldset>
