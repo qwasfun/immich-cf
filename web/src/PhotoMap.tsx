@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { AppLink } from './AppLink';
 import { boundsKey, geoBounds, type GeoBounds, type GeoCluster, type MapView } from '../../src/geo';
 import { emptyPhotoQuery, photoQueryParams, hasPhotoFilters } from '../../src/web/gallery-query';
 import { api, web, type Album } from './api';
@@ -151,10 +152,10 @@ export default function PhotoMap({
     }
     return (
       <>
-        <button className="memory-back" onClick={() => navigate('/map')}>
+        <AppLink navigate={navigate} className="button memory-back" href="/map">
           <Icon name="left" />
           返回地图
-        </button>
+        </AppLink>
         <Gallery
           view="map"
           albumId={albumId}

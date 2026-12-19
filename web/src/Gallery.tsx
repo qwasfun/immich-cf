@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AppLink } from './AppLink';
 import { api, albumMembers, bytes, date, web } from './api';
 import type { Album, Page, Photo } from './api';
 import { Confirm, Empty, ErrorBox, FormModal, Icon, Modal, Preview } from './ui';
@@ -1219,22 +1220,23 @@ export function Albums({
       <div className="album-grid">
         {visible.map((a) => (
           <article className="album-card" key={a.id}>
-            <button
-              className="album-cover"
+            <AppLink
+              navigate={navigate}
+              className="button album-cover"
               aria-label={`打开相册 ${a.albumName}`}
-              onClick={() => navigate(`/albums/${a.id}`)}
+              href={`/albums/${a.id}`}
             >
               {a.albumThumbnailAssetId ? (
                 <Preview id={a.albumThumbnailAssetId} name={a.albumName} />
               ) : (
                 <Icon name="album" size={42} />
               )}
-            </button>
+            </AppLink>
             <div className="album-meta">
-              <button className="album-open" onClick={() => navigate(`/albums/${a.id}`)}>
+              <AppLink navigate={navigate} className="button album-open" href={`/albums/${a.id}`}>
                 <strong>{a.albumName}</strong>
                 <span>{a.assetCount} 张照片</span>
-              </button>
+              </AppLink>
               <button
                 className="icon-button"
                 aria-label={`删除相册 ${a.albumName}`}

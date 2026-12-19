@@ -84,14 +84,14 @@ button,
 }
 
 button:hover:not(:disabled),
-.button:hover {
+.button:hover:not(:disabled) {
   background: #f2f5fc;
   border-color: #d5dceb;
   color: var(--text);
 }
 
 button:active:not(:disabled),
-.button:active {
+.button:active:not(:disabled) {
   transform: scale(0.985);
 }
 
@@ -2538,7 +2538,7 @@ main {
   border-radius: var(--radius-pill);
 }
 
-.memory-days button {
+.memory-days .button {
   border-radius: var(--radius-pill);
   border-color: transparent;
 }
