@@ -113,44 +113,28 @@ export function PhotoFilters({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        const data = new FormData(event.currentTarget),
-          q = String(data.get('q') ?? ''),
-          from = String(data.get('from') ?? ''),
-          to = String(data.get('to') ?? ''),
-          type = String(data.get('type') ?? 'all'),
-          tag = String(data.get('tag') ?? ''),
-          rating = String(data.get('rating') ?? 'all'),
-          hasCoordinates = String(data.get('hasCoordinates') ?? 'all'),
-          order = String(data.get('order') ?? 'newest');
-        setError('');
-        try {
-          for (const [name, label] of [
-            ['from', '拍摄开始日期'],
-            ['to', '拍摄结束日期'],
-          ]) {
-            const input = event.currentTarget.elements.namedItem(name!) as HTMLInputElement;
-            if (input.validity.badInput) throw new Error(`${label}：请填写完整、有效的日期`);
+        const form = event.currentTarget;
+        for (const [name, label] of [
+          ['from', '拍摄开始日期'],
+          ['to', '拍摄结束日期'],
+        ] as const) {
+          const input = form.elements.namedItem(name) as HTMLInputElement;
+          if (input.validity.badInput) {
+            setError(`${label}：请填写完整、有效的日期`);
+            return;
           }
-          if (from && to && from > to)
-            throw new Error('拍摄开始日期、拍摄结束日期：开始日期不能晚于结束日期，请调整日期范围');
-          const end = to ? localDate(to, '拍摄结束日期') : null;
-          end?.setDate(end.getDate() + 1);
-          const query = photoQuery(
-            photoQueryParams({
-              q,
-              from: from ? localDate(from, '拍摄开始日期').toISOString() : '',
-              to: end?.toISOString() ?? '',
-              type,
-              order,
-              tag,
-              rating,
-              hasCoordinates,
-            }),
-          );
-          apply(query);
-        } catch (e) {
-          setError((e as Error).message);
         }
+        const data = new FormData(form);
+        submitDraft({
+          q: String(data.get('q') ?? ''),
+          from: String(data.get('from') ?? ''),
+          to: String(data.get('to') ?? ''),
+          type: String(data.get('type') ?? 'all'),
+          tag: String(data.get('tag') ?? ''),
+          rating: String(data.get('rating') ?? 'all'),
+          hasCoordinates: String(data.get('hasCoordinates') ?? 'all'),
+          order: String(data.get('order') ?? 'newest'),
+        });
       }}
       onReset={(event) => {
         event.preventDefault();
