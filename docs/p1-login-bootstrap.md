@@ -2,6 +2,12 @@
 
 日期：2026-10-14；固定官方源码仍为 v3.3.1 / `db6e11ecc851228aec9c525abb0ee026d1f5055e`，目标安装版 iOS 3.3.1 build 23。新增源码摘要见 [来源索引](contracts/p1-initialization-sources.json)。
 
+## 实例初始化状态
+
+迁移 `0040_instance_setup.sql` 为已有账号的实例记录初始化完成状态，包括账号全部停用的实例。空数据库在首次成功创建账号的同一事务中写入标志。事务回滚时标志一起回滚。
+
+`GET /api/server/config` 通过该标志返回实例层面的 `isInitialized` 和 `isOnboarded`，避免停用账号后客户端再次显示首次设置。个人引导状态仍由 `/api/users/me/onboarding` 管理。该标志不授予权限，不开放注册，也不改变自托管部署脚本创建首个管理员的条件。
+
 ## 调用核对
 
 | 官方源码入口                                         | 调用/行为                                             | 当前服务端                                             |

@@ -137,6 +137,21 @@ test('发现、版本、能力和配置符合冻结 schema，非目标写入明�
   assert.equal((await send('/api/server/ping', {})).status, 405);
 });
 
+test('服务器初始化状态不随账号停用而重置，停用账号仍无法登录', async () => {
+  try {
+    await db.prepare('UPDATE users SET disabled=1 WHERE id=?').bind(userId).run();
+    const config = await (await worker.fetch('/api/server/config')).json();
+    assert.equal(config.isInitialized, true);
+    assert.equal(config.isOnboarded, true);
+    assert.equal(
+      (await send('/api/auth/login', { email: 'p1@example.invalid', password })).status,
+      401,
+    );
+  } finally {
+    await db.prepare('UPDATE users SET disabled=0 WHERE id=?').bind(userId).run();
+  }
+});
+
 test('3.4.1 版本与能力协商：关闭尚未实现的通行密钥和官方备份入口', async () => {
   const version = await (await worker.fetch('/api/server/version')).json();
   assert.equal(`${version.major}.${version.minor}.${version.patch}`, spec.info.version);
