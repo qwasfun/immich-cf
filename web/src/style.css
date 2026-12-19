@@ -1747,6 +1747,31 @@ main {
   font-size: 12px;
 }
 
+.partial-tags {
+  margin: 2px 0;
+}
+
+.partial-tags button {
+  min-height: 34px;
+}
+
+.partial-tags button[aria-pressed='false'] {
+  background: var(--surface-subtle);
+  border-color: var(--border);
+  color: var(--text-secondary);
+}
+
+.partial-tags button span:last-child {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.partial-tag-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .label-rating {
   margin-top: 16px;
 }
