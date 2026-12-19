@@ -32,6 +32,7 @@ const labels: Record<string, string> = {
   visibility: '照片类型',
   'x-immich-checksum': '文件校验',
   albumId: '相册',
+  isPinned: '置顶状态',
   sourceAlbumId: '来源相册',
   targetAlbumId: '目标相册',
   mode: '整理方式',
@@ -178,6 +179,7 @@ export interface Page<T> {
 }
 export interface Album {
   id: string;
+  isPinned?: boolean;
   albumName: string;
   description: string;
   albumThumbnailAssetId: string | null;

@@ -9,6 +9,8 @@ export function albumList(items: Album[], query: string, order: AlbumOrder = 'up
       `${album.albumName}\n${album.description}`.toLocaleLowerCase().includes(needle),
     )
     .sort((a, b) => {
+      const pinned = Number(!!b.isPinned) - Number(!!a.isPinned);
+      if (pinned) return pinned;
       const difference =
         order === 'count'
           ? b.assetCount - a.assetCount
