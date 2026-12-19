@@ -31,6 +31,7 @@ const shapes: Record<string, ReactNode> = {
       <path d="M9 7h6m-3 3v4m-2-2h4" />
     </>
   ),
+  pin: <path d="M8 3h8m-7 0v6l-4 5v1h14v-1l-4-5V3m-3 12v7" transform="rotate(35 12 12)" />,
   trash: (
     <>
       <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v6m4-6v6" />

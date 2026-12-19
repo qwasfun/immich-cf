@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { api, ApiError, web } from './api';
 import { ErrorBox, Modal } from './ui';
 import { photoTags, photoRating, tagName, tagKey } from '../../src/photo-labels';
@@ -55,8 +55,95 @@ interface LabelContext {
   version: string;
   count: number;
   commonTags: string[];
+  partialTags: { name: string; count: number }[];
   rating: number | null;
   ratingMixed: boolean;
+}
+const tagsPerPage = 12;
+function PartialTags({
+  data,
+  tags,
+  disabled,
+  toggle,
+}: {
+  data: LabelContext;
+  tags: string[];
+  disabled: boolean;
+  toggle: (name: string) => void;
+}) {
+  const [filter, setFilter] = useState('');
+  const [page, setPage] = useState(0);
+  const matched = useMemo(() => {
+    const key = tagKey(filter.normalize('NFKC').trim());
+    return key
+      ? data.partialTags.filter((tag) => tagKey(tag.name).includes(key))
+      : data.partialTags;
+  }, [data, filter]);
+  const pending = new Set(tags.map(tagKey));
+  const start = page * tagsPerPage;
+  return (
+    <div className="field">
+      <span>部分照片已有的标签</span>
+      <small>数字表示已有标签的照片数。选中标签并保存，即可补齐到其余照片。</small>
+      {data.partialTags.length > tagsPerPage && (
+        <input
+          type="search"
+          aria-label="查找部分照片已有的标签"
+          placeholder="按名称筛选"
+          disabled={disabled}
+          value={filter}
+          onChange={(event) => {
+            setFilter(event.target.value);
+            setPage(0);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.preventDefault();
+          }}
+        />
+      )}
+      <div className="label-chips partial-tags" role="group" aria-label="选择要补齐的标签">
+        {matched.slice(start, start + tagsPerPage).map(({ name, count }) => {
+          const selected = pending.has(tagKey(name));
+          return (
+            <button
+              type="button"
+              key={name}
+              disabled={disabled}
+              aria-pressed={selected}
+              aria-label={`补齐标签 ${name}，${data.count} 张中已有 ${count} 张`}
+              onClick={() => toggle(name)}
+            >
+              <span>
+                {selected && '✓ '}
+                {name}
+              </span>
+              <span>
+                {count}/{data.count}
+              </span>
+            </button>
+          );
+        })}
+        {!matched.length && <small>没有匹配的标签</small>}
+      </div>
+      {matched.length > tagsPerPage && (
+        <div className="partial-tag-pages">
+          <button type="button" disabled={disabled || !page} onClick={() => setPage(page - 1)}>
+            上一页
+          </button>
+          <span aria-live="polite">
+            {page + 1} / {Math.ceil(matched.length / tagsPerPage)}
+          </span>
+          <button
+            type="button"
+            disabled={disabled || start + tagsPerPage >= matched.length}
+            onClick={() => setPage(page + 1)}
+          >
+            下一页
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 export function EditPhotoLabels({
   ids,
@@ -108,6 +195,15 @@ export function EditPhotoLabels({
       if (!input.trim()) throw Error('标签：请先填写 1～32 个字符的名称');
       setTags(withInput());
       setInput('');
+      setError('');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  function togglePartial(name: string) {
+    const others = tags.filter((tag) => tagKey(tag) !== tagKey(name));
+    try {
+      setTags(others.length === tags.length ? photoTags([...tags, name]) : others);
       setError('');
     } catch (e) {
       setError((e as Error).message);
@@ -165,7 +261,7 @@ export function EditPhotoLabels({
             <>
               <p className="muted">已选 {data.count} 张照片 · 每张最多 20 个标签</p>
               {ids.length > 1 && (
-                <p className="fine-print">
+                <p className="fine-print photo-label-summary">
                   共有标签：{data.commonTags.join('、') || '无'}；评分：
                   {data.ratingMixed
                     ? '各不相同'
@@ -184,6 +280,14 @@ export function EditPhotoLabels({
                   <option value="clear">清空全部标签</option>
                 </select>
               </label>
+              {action === 'add' && data.partialTags?.length > 0 && (
+                <PartialTags
+                  data={data}
+                  tags={tags}
+                  disabled={busy || review}
+                  toggle={togglePartial}
+                />
+              )}
               {(action === 'replace' || action === 'clear') && (
                 <p className="notice">
                   {action === 'clear'
