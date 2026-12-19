@@ -3093,6 +3093,41 @@ test('相册整理快照只包含本人完整相册、排序资料和版本，�
   assert.equal(bad.status, 400);
   assert.equal((await bad.json()).errors[0].path[0], 'q');
 });
+test('Web 相册置顶按账号持久化，重复请求幂等且不影响官方相册和 Sync 版本', async () => {
+  const owner = await user(),
+    other = await user();
+  const album = await makeAlbum(owner, [], '风景');
+  await makeAlbum(owner, [], '日常');
+  const before = await albumSnapshot(owner);
+  const pin = (u, isPinned, headers) =>
+    call(root + '/album-pin', u, 'PATCH', { albumId: album.id, isPinned }, headers);
+  assert.ok(before.items.every((a) => a.isPinned === false));
+  assert.equal((await pin(null, true)).status, 401);
+  assert.equal((await pin(other, true)).status, 404);
+  assert.equal((await pin(owner, true, { Origin: 'https://other.invalid' })).status, 403);
+  for (const bad of [null, 1, 'false', undefined]) {
+    const response = await pin(owner, bad);
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).errors[0].path[0], 'isPinned');
+  }
+  assert.deepEqual(await albumSnapshot(owner), before);
+  for (let i = 0; i < 2; i++) {
+    const result = await pin(owner, true);
+    assert.equal(result.status, 200);
+    assert.deepEqual(await result.json(), { isPinned: true });
+  }
+  const pinned = await albumSnapshot(owner);
+  assert.equal(pinned.version, before.version);
+  assert.equal(pinned.items[0].id, album.id);
+  assert.equal(pinned.items[0].isPinned, true);
+  assert.equal(pinned.items[1].isPinned, false);
+  assert.deepEqual((await albumSnapshot(other)).items, []);
+  assert.deepEqual(await (await call('/api/albums/' + album.id, owner)).json(), album);
+  assert.equal((await pin(owner, false)).status, 200);
+  assert.deepEqual(await albumSnapshot(owner), before);
+  assert.equal((await call('/api/albums/' + album.id, owner, 'DELETE')).status, 204);
+  assert.equal((await pin(owner, true)).status, 404);
+});
 test('复制与移动整批原子处理重复项、封面及同步，保留其他相册和 Live Photo 两份原件', async () => {
   const u = await user(),
     pair = pairId(),

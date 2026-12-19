@@ -1147,6 +1147,7 @@ export function Albums({
     [create, setCreate] = useState(false),
     [remove, setRemove] = useState<Album | null>(null);
   const [query, setQuery] = useState(''),
+    [pinning, setPinning] = useState(''),
     [order, setOrder] = useState<AlbumOrder>('updated');
   useEffect(() => {
     let active = true;
@@ -1167,6 +1168,23 @@ export function Albums({
     };
   }, [refresh]);
   const visible = albumList(items, query, order);
+  async function togglePin(album: Album) {
+    if (pinning || loading) return;
+    setPinning(album.id);
+    setError('');
+    try {
+      const { isPinned } = await api<{ isPinned: boolean }>(`${web}/album-pin`, 'PATCH', {
+        albumId: album.id,
+        isPinned: !album.isPinned,
+      });
+      setItems((current) => current.map((a) => (a.id === album.id ? { ...a, isPinned } : a)));
+      changed(`“${album.albumName}”${isPinned ? '已置顶' : '已取消置顶'}`);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setPinning('');
+    }
+  }
   return (
     <>
       <div className="page-heading">
@@ -1243,6 +1261,18 @@ export function Albums({
                 <Icon name="trash" size={17} />
               </button>
             </div>
+            <button
+              type="button"
+              className="icon-button album-pin"
+              aria-label={`置顶相册 ${a.albumName}`}
+              aria-pressed={!!a.isPinned}
+              aria-busy={pinning === a.id}
+              title={a.isPinned ? '取消置顶' : '置顶相册'}
+              disabled={loading || !!pinning}
+              onClick={() => void togglePin(a)}
+            >
+              <Icon name="pin" size={18} />
+            </button>
           </article>
         ))}
       </div>

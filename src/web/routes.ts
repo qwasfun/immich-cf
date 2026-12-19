@@ -10,7 +10,7 @@ import { unlockShare } from './share-access';
 import { timeline } from './timeline';
 import { photoMetadata } from './photo-metadata';
 import { PhotoTimeError, photoTimeZone } from '../photo-time';
-import { webAlbums, transferAlbums } from './album-organization';
+import { webAlbums, pinAlbum, transferAlbums } from './album-organization';
 import { photoArchive } from './archive';
 import { labels, tagSuggestions } from './photo-labels';
 import { memories } from './memories';
@@ -60,6 +60,7 @@ export async function webRoute(
   else if (webPath === 'labels/inspect') methods = ['POST'];
   else if (webPath === 'tags') methods = ['GET'];
   else if (webPath === 'album-transfer') methods = ['POST'];
+  else if (webPath === 'album-pin') methods = ['PATCH'];
   else if (webPath === 'albums') methods = ['GET'];
   else if (unlock) methods = ['POST'];
   else if (shared || ['bootstrap', 'assets', 'timeline', 'memories', 'map'].includes(webPath))
@@ -101,6 +102,8 @@ export async function webRoute(
         response = await photoMetadata(request, env, identity, metadata[1], !!metadata[2]);
       else if (webPath === 'albums')
         response = await webAlbums(request, env.IMMICH_CF_DB, identity);
+      else if (webPath === 'album-pin')
+        response = await pinAlbum(request, env.IMMICH_CF_DB, identity);
       else if (webPath === 'album-transfer')
         response = await transferAlbums(request, env.IMMICH_CF_DB, identity);
       else if (webPath === 'photo-metadata') response = await photoMetadata(request, env, identity);

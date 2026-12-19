@@ -4,20 +4,54 @@ import { body, HttpError } from '../poc/http';
 import { field, only, sameOrigin, uuid } from './common';
 import { galleryState, readGalleryState } from './gallery-scope';
 
+type WebAlbum = Album & { web_pinned: number };
+
 export async function webAlbums(request: Request, db: D1Database, identity: Identity) {
   for (const key of new URL(request.url).searchParams.keys())
     field(key, '相册查询', '不接受查询参数，请移除后重试');
   const [state, rows] = await db.batch([
     galleryState(db, identity, ''),
     db
-      .prepare(`${selectAlbum} WHERE b.owner_id=? ORDER BY b.created_at DESC,b.id`)
+      .prepare(
+        `${selectAlbum} WHERE b.owner_id=? ORDER BY b.web_pinned DESC,b.created_at DESC,b.id`,
+      )
       .bind(identity.id),
   ]);
   await authenticate(request, db);
   return Response.json({
     version: readGalleryState(state!),
-    items: (rows!.results as unknown as Album[]).map((row) => albumDto(row, identity)),
+    items: (rows!.results as unknown as WebAlbum[]).map((row) => ({
+      ...albumDto(row, identity),
+      isPinned: row.web_pinned === 1,
+    })),
   });
+}
+
+export async function pinAlbum(request: Request, db: D1Database, identity: Identity) {
+  sameOrigin(request);
+  for (const key of new URL(request.url).searchParams.keys())
+    field(key, '相册置顶', '不接受查询参数，请移除后重试');
+  const input = await body(request);
+  only(input, ['albumId', 'isPinned']);
+  const id = uuid(input.albumId, 'albumId');
+  if (typeof input.isPinned !== 'boolean') field('isPinned', '置顶状态', '请指定是否置顶');
+
+  // Check ownership and the session in the write itself, including on a retry.
+  const row = await db
+    .prepare(
+      `UPDATE albums SET web_pinned=? WHERE id=? AND owner_id=?
+        AND EXISTS (SELECT 1 FROM sessions s JOIN users u ON u.id=s.user_id
+          WHERE s.id=? AND s.user_id=albums.owner_id AND u.disabled=0
+          AND s.expires_at>MAX(?,CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)))
+        RETURNING web_pinned`,
+    )
+    .bind(Number(input.isPinned), id, identity.id, identity.session_id, Date.now())
+    .first<{ web_pinned: number }>();
+  if (!row) {
+    await authenticate(request, db);
+    throw new HttpError(404, '相册不存在或无权修改，请刷新相册列表', 'albumId');
+  }
+  return Response.json({ isPinned: row.web_pinned === 1 });
 }
 
 export async function transferAlbums(request: Request, db: D1Database, identity: Identity) {

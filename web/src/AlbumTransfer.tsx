@@ -131,7 +131,10 @@ export function AlbumTransfer({
               onClick={() => setTarget(album.id)}
             >
               <strong>{album.albumName}</strong>
-              <span>{album.assetCount} 张照片</span>
+              <span>
+                {album.isPinned && '已置顶 · '}
+                {album.assetCount} 张照片
+              </span>
             </button>
           ))}
         </div>
