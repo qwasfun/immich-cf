@@ -32,3 +32,27 @@ export function AppLink({
     />
   );
 }
+
+// A failed preview contains its own retry button, which must stay outside the link.
+export function CoverLink({
+  className,
+  children,
+  label,
+  href,
+  navigate,
+}: {
+  className: string;
+  children: ReactNode;
+  label: string;
+  href: string;
+  navigate: (path: string) => void;
+}) {
+  return (
+    <div className={className}>
+      {children}
+      <AppLink className="cover-link" navigate={navigate} href={href}>
+        <span className="sr-only">{label}</span>
+      </AppLink>
+    </div>
+  );
+}

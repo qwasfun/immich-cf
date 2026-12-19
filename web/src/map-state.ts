@@ -1,4 +1,4 @@
-import { mapViews, mercatorLatitude, type MapView } from '../../src/geo';
+import { boundsKey, mapViews, mercatorLatitude, type GeoBounds, type MapView } from '../../src/geo';
 import { photoQuery, photoQueryParams, type PhotoQuery } from '../../src/web/gallery-query';
 
 export interface MapSaved {
@@ -9,6 +9,12 @@ export interface MapSaved {
   basemap: boolean;
   query: PhotoQuery;
 }
+
+export function mapAreaPath({ mapView, albumId }: MapSaved, bounds: GeoBounds) {
+  const album = mapView === 'album' ? albumId + '/' : '';
+  return `/map/${mapView}/${album}${encodeURIComponent(boundsKey(bounds))}`;
+}
+
 // Share the account-scoped prefix so logout/account changes clear map and timeline records together.
 const prefix = 'immich-cf-timeline:';
 export function readMap(owner: string, entry: string): MapSaved | null {

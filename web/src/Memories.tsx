@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { AppLink } from './AppLink';
+import { AppLink, CoverLink } from './AppLink';
 import { memoryDate } from '../../src/memory-date';
 import { api, web } from './api';
 import { Gallery } from './Gallery';
@@ -183,9 +183,10 @@ export function Memories({
           </p>
           <div className="memory-grid">
             {overview.years.map((group) => (
-              <AppLink
+              <CoverLink
                 navigate={navigate}
                 className="memory-card"
+                label={`查看 ${group.year} 年的这一天，${group.count.toLocaleString()} 张照片`}
                 key={group.year}
                 href={`/memories/${date}/${group.year}`}
               >
@@ -200,7 +201,7 @@ export function Memories({
                   </div>
                   <Icon name="right" />
                 </div>
-              </AppLink>
+              </CoverLink>
             ))}
           </div>
           {!loading && !error && overview.total === 0 && (

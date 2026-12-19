@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AppLink } from './AppLink';
+import { AppLink, CoverLink } from './AppLink';
 import { api, albumMembers, bytes, date, web } from './api';
 import type { Album, Page, Photo } from './api';
 import { Confirm, Empty, ErrorBox, FormModal, Icon, Modal, Preview } from './ui';
@@ -1220,10 +1220,10 @@ export function Albums({
       <div className="album-grid">
         {visible.map((a) => (
           <article className="album-card" key={a.id}>
-            <AppLink
+            <CoverLink
               navigate={navigate}
-              className="button album-cover"
-              aria-label={`打开相册 ${a.albumName}`}
+              className="album-cover"
+              label={`打开相册 ${a.albumName}`}
               href={`/albums/${a.id}`}
             >
               {a.albumThumbnailAssetId ? (
@@ -1231,7 +1231,7 @@ export function Albums({
               ) : (
                 <Icon name="album" size={42} />
               )}
-            </AppLink>
+            </CoverLink>
             <div className="album-meta">
               <AppLink navigate={navigate} className="button album-open" href={`/albums/${a.id}`}>
                 <strong>{a.albumName}</strong>

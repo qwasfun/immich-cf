@@ -2510,6 +2510,24 @@ main {
   margin: 0;
 }
 
+/* Keep the link over the image but below the independent preview retry control. */
+.album-cover,
+.memory-card {
+  position: relative;
+  isolation: isolate;
+}
+
+.cover-link {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.cover-link:focus-visible {
+  outline-offset: -3px;
+}
+
 /* Memories */
 .memory-controls form,
 .memory-days,
@@ -3819,10 +3837,11 @@ main {
   .photo-map-canvas {
     height: 420px;
   }
-  .map-status-row > button {
+  .map-status-row > .button {
     width: 100%;
   }
-  .map-place > button {
+  .map-place > button,
+  .map-place > .button {
     flex: 1;
   }
   .map-provider {

@@ -422,6 +422,32 @@ async function imageTask<T>(task: () => Promise<T>) {
     else active--;
   }
 }
+export function PreviewError({
+  error,
+  large,
+  retry,
+}: {
+  error: string;
+  large: boolean;
+  retry: () => void;
+}) {
+  return (
+    <div className="preview-error">
+      <Icon name="photos" size={large ? 34 : 22} />
+      <span>{error.replace(/^preview[：:]/, '')}</span>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          retry();
+        }}
+      >
+        重试预览
+      </button>
+    </div>
+  );
+}
+
 export function Preview({
   id,
   large = false,
@@ -542,18 +568,7 @@ export function Preview({
           }}
         />
       ) : error ? (
-        <div className="preview-error">
-          <Icon name="photos" size={large ? 34 : 22} />
-          <span>{error.replace(/^preview[：:]/, '')}</span>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setAttempt((a) => a + 1);
-            }}
-          >
-            重试预览
-          </button>
-        </div>
+        <PreviewError error={error} large={large} retry={() => setAttempt((a) => a + 1)} />
       ) : (
         <div className="preview-loading">
           <span className="spinner" />
