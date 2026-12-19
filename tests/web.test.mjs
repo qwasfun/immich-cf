@@ -1184,6 +1184,45 @@ test('GPS 筛选按有效坐标区分零值、空值、未提取和手动修改�
   }
 });
 
+test('详情提取坐标后，原照片退出无 GPS 列表和月份计数，旧定位锚点可恢复', async () => {
+  const u = await user();
+  const photo = await seed(u, photoJpeg());
+  const path = root + '/assets/' + photo.id + '/metadata';
+  async function read(route) {
+    const response = await call(root + route, u);
+    assert.equal(response.status, 200);
+    return response.json();
+  }
+  const before = await read('/assets?hasCoordinates=false');
+  assert.deepEqual(
+    before.items.map((p) => p.id),
+    [photo.id],
+  );
+  const original = await read('/timeline?hasCoordinates=false');
+  assert.deepEqual(
+    original.months.map((m) => m.count),
+    [1],
+  );
+  const details = await (await call(path, u)).json();
+  const response = await call(path + '/extract', u, 'POST', { version: details.version });
+  assert.equal(response.status, 200);
+  const anchor = new URLSearchParams({
+    anchorId: photo.id,
+    anchorTime: before.items[0].fileCreatedAt,
+  });
+  const after = await read('/assets?hasCoordinates=false&' + anchor);
+  const months = await read('/timeline?hasCoordinates=false');
+  assert.notEqual(after.version, before.version);
+  assert.equal(after.version, months.version);
+  assert.deepEqual(after.items, []);
+  assert.deepEqual(months.months, []);
+  const located = await read('/assets?hasCoordinates=true');
+  assert.deepEqual(
+    located.items.map((p) => p.id),
+    [photo.id],
+  );
+});
+
 test('GPS 批量读取按缺少坐标筛选，已有手动定位和已提取照片不入队', async () => {
   const u = await user(),
     manual = await seed(u),

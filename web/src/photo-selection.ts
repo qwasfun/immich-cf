@@ -23,3 +23,21 @@ export function photoSelection(
   if (next.size > limit) return { selected: new Set(selected), anchor, overflow: true };
   return { selected: next, anchor: start < 0 ? { id: target } : anchor, overflow: false };
 }
+
+// Details can extract GPS while the viewer is open. Only reconcile known photos:
+// a selection from another month won't necessarily be on the current page.
+export function reconcilePhotoLocations(
+  filter: string,
+  locations: ReadonlyMap<string, boolean>,
+  selected: ReadonlySet<string>,
+) {
+  if (filter === 'all') return null;
+  const excluded = new Set<string>();
+  for (const [id, located] of locations) {
+    if (located !== (filter === 'true')) excluded.add(id);
+  }
+  if (!excluded.size) return null;
+  const next = new Set(selected);
+  for (const id of excluded) next.delete(id);
+  return { excluded, selected: next };
+}

@@ -16,32 +16,43 @@ const sourceName = {
   exif: '原件 EXIF',
   manual: '手动修正',
 };
-async function readDetails(id: string, extract: boolean, signal: AbortSignal) {
+export type ReportLocation = (
+  data: Pick<PhotoMetadataData, 'id' | 'latitude' | 'longitude'>,
+) => void;
+
+async function readDetails(
+  id: string,
+  extract: boolean,
+  signal: AbortSignal,
+  report?: ReportLocation,
+) {
   const data = await api<PhotoMetadataData>(
     `${web}/assets/${id}/metadata`,
     'GET',
     undefined,
     signal,
   );
-  if (extract && !data.extracted && !data.isTrashed) {
+  if (extract && !data.extracted && !data.isTrashed && !signal.aborted) {
     try {
-      return {
-        data: await api<PhotoMetadataData>(
-          `${web}/assets/${id}/metadata/extract`,
-          'POST',
-          { version: data.version },
-          signal,
-        ),
-        error: '',
-      };
+      // Once extraction starts it can commit even if the viewer closes.
+      // Let the gallery reconcile that response without reopening the viewer.
+      const extracted = await api<PhotoMetadataData>(
+        `${web}/assets/${id}/metadata/extract`,
+        'POST',
+        { version: data.version },
+        report ? undefined : signal,
+      );
+      report?.(extracted);
+      return { data: extracted, error: '' };
     } catch (e) {
       if (signal.aborted) throw e;
       return { data, error: (e as Error).message };
     }
   }
+  if (!signal.aborted) report?.(data);
   return { data, error: '' };
 }
-function useDetails(id: string, extract = true) {
+function useDetails(id: string, extract = true, report?: ReportLocation) {
   const [data, setData] = useState<PhotoMetadataData | null>(null),
     [error, setError] = useState(''),
     [refresh, setRefresh] = useState(0);
@@ -49,7 +60,7 @@ function useDetails(id: string, extract = true) {
     const control = new AbortController();
     setData(null);
     setError('');
-    void readDetails(id, extract, control.signal)
+    void readDetails(id, extract, control.signal, report)
       .then((result) => {
         if (!control.signal.aborted) {
           setData(result.data);
@@ -60,11 +71,11 @@ function useDetails(id: string, extract = true) {
         if (!control.signal.aborted) setError((e as Error).message);
       });
     return () => control.abort();
-  }, [id, extract, refresh]);
+  }, [id, extract, refresh, report]);
   return { data, error, retry: () => setRefresh((v) => v + 1) };
 }
-export function PhotoMetadataInfo({ id }: { id: string }) {
-  const { data, error, retry } = useDetails(id);
+export function PhotoMetadataInfo({ id, report }: { id: string; report?: ReportLocation }) {
+  const { data, error, retry } = useDetails(id, true, report);
   const hasSpecs = Boolean(
     data && (data.fNumber || data.exposureTime || data.iso || data.focalLength),
   );
@@ -194,14 +205,16 @@ function TimeFields({
 }
 export function EditPhotoMetadata({
   id,
+  report,
   close,
   changed,
 }: {
   id: string;
+  report?: ReportLocation;
   close: () => void;
   changed: (text: string) => void;
 }) {
-  const { data, error: loadError, retry } = useDetails(id);
+  const { data, error: loadError, retry } = useDetails(id, true, report);
   const [description, setDescription] = useState(''),
     [latitude, setLatitude] = useState(''),
     [longitude, setLongitude] = useState('');
@@ -261,6 +274,7 @@ export function EditPhotoMetadata({
       if (Object.keys(patch).length === 2) throw Error('照片资料：请至少修改一项内容后保存');
       setBusy(true);
       await api(`${web}/photo-metadata`, 'PATCH', patch);
+      report?.({ id, latitude: nextLat, longitude: nextLon });
       changed('照片资料已更新');
       close();
     } catch (e) {

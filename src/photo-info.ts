@@ -36,3 +36,15 @@ export interface PhotoMetadataData {
   iso: number | null;
   rating: number | null;
 }
+
+export function hasPhotoCoordinates({
+  latitude,
+  longitude,
+}: Pick<PhotoMetadataData, 'latitude' | 'longitude'>) {
+  return (
+    typeof latitude === 'number' &&
+    Math.abs(latitude) <= 90 &&
+    typeof longitude === 'number' &&
+    Math.abs(longitude) <= 180
+  );
+}

@@ -410,6 +410,11 @@ export function useTimeline(
     if (lastFailure.current) void more(lastFailure.current);
     else void replace(capture() ?? lastAnchor.current);
   }
+  function refreshAfterExclusion(excluded: ReadonlySet<string>, anchor: TimelineAnchor | null) {
+    // A failed refresh must not leave known non-matches available for selection.
+    setItems((current) => current.filter((photo) => !excluded.has(photo.id)));
+    void replace(anchor);
+  }
   function restoreAnchor(anchor: TimelineAnchor | null) {
     if (!anchor) return;
     const run = generation.current;
@@ -443,6 +448,7 @@ export function useTimeline(
     more,
     jump,
     retry,
+    refreshAfterExclusion,
     captureAnchor: capture,
     restoreAnchor,
   };
