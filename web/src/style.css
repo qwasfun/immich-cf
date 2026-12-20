@@ -84,14 +84,14 @@ button,
 }
 
 button:hover:not(:disabled),
-.button:hover {
+.button:hover:not(:disabled) {
   background: #f2f5fc;
   border-color: #d5dceb;
   color: var(--text);
 }
 
 button:active:not(:disabled),
-.button:active {
+.button:active:not(:disabled) {
   transform: scale(0.985);
 }
 
@@ -2535,6 +2535,24 @@ main {
   margin: 0;
 }
 
+/* Keep the link over the image but below the independent preview retry control. */
+.album-cover,
+.memory-card {
+  position: relative;
+  isolation: isolate;
+}
+
+.cover-link {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.cover-link:focus-visible {
+  outline-offset: -3px;
+}
+
 /* Memories */
 .memory-controls form,
 .memory-days,
@@ -2563,7 +2581,7 @@ main {
   border-radius: var(--radius-pill);
 }
 
-.memory-days button {
+.memory-days .button {
   border-radius: var(--radius-pill);
   border-color: transparent;
 }
@@ -3869,10 +3887,11 @@ main {
   .photo-map-canvas {
     height: 420px;
   }
-  .map-status-row > button {
+  .map-status-row > .button {
     width: 100%;
   }
-  .map-place > button {
+  .map-place > button,
+  .map-place > .button {
     flex: 1;
   }
   .map-provider {

@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
+import { AppLink } from './AppLink';
 import { api, ApiError, bytes, web } from './api';
 import type { Bootstrap } from './api';
 import { Albums, Gallery } from './Gallery';
@@ -294,23 +295,17 @@ export function App() {
         <button className="sidebar-scrim" aria-label="关闭导航" onClick={() => setMobile(false)} />
       )}
       <aside className={`sidebar ${mobile ? 'expanded' : ''}`}>
-        <a
-          href="/photos"
-          className="brand"
-          onClick={(e) => {
-            e.preventDefault();
-            navigate('/photos');
-          }}
-        >
+        <AppLink navigate={navigate} href="/photos" className="brand">
           <Logo />
           <span>
             immich<span className="brand-cf"> cf</span>
           </span>
-        </a>
+        </AppLink>
         <p className="nav-label">我的照片库</p>
         <nav aria-label="主要导航">
           {entries.map((e) => (
-            <a
+            <AppLink
+              navigate={navigate}
               key={e.path}
               href={e.path}
               className={
@@ -321,17 +316,13 @@ export function App() {
                   ? 'active'
                   : ''
               }
-              onClick={(event) => {
-                event.preventDefault();
-                navigate(e.path);
-              }}
             >
               <Icon name={e.icon} />
               {e.label}
               {e.path === '/trash' && boot.usage.trashed > 0 && (
                 <span className="nav-count">{boot.usage.trashed}</span>
               )}
-            </a>
+            </AppLink>
           ))}
         </nav>
         <div className="sidebar-bottom">
@@ -352,25 +343,19 @@ export function App() {
             <small>{bytes(boot.usage.logicalBytes)} 原件逻辑大小</small>
           </div>
           {boot.canManageAccounts && (
-            <a
+            <AppLink
+              navigate={navigate}
               href="/admin/users"
               className={path === '/admin/users' ? 'sidebar-link active' : 'sidebar-link'}
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('/admin/users');
-              }}
             >
               <Icon name="users" />
               账号管理
-            </a>
+            </AppLink>
           )}
-          <a
+          <AppLink
+            navigate={navigate}
             className={`account-link ${path === '/account' ? 'active' : ''}`}
             href="/account"
-            onClick={(e) => {
-              e.preventDefault();
-              navigate('/account');
-            }}
           >
             <span className="avatar">{boot.user.name.slice(0, 1)}</span>
             <span>
@@ -378,7 +363,7 @@ export function App() {
               <small>账号设置</small>
             </span>
             <Icon name="right" size={16} />
-          </a>
+          </AppLink>
         </div>
       </aside>
       <div className="workspace">
@@ -500,7 +485,9 @@ export function App() {
           ) : (
             <div className="empty">
               <h1>页面不存在</h1>
-              <button onClick={() => navigate('/photos')}>返回照片库</button>
+              <AppLink navigate={navigate} className="button" href="/photos">
+                返回照片库
+              </AppLink>
             </div>
           )}
         </main>
@@ -517,18 +504,15 @@ export function App() {
               (item.path === '/memories' && !!memoryPath) ||
               (item.path === '/map' && !!mapPath);
             return (
-              <a
+              <AppLink
+                navigate={navigate}
                 key={item.path}
                 href={item.path}
                 className={active ? 'active' : ''}
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate(item.path);
-                }}
               >
                 <Icon name={item.icon} size={20} />
                 <span>{item.label}</span>
-              </a>
+              </AppLink>
             );
           })}
           <button

@@ -3,6 +3,7 @@ import { api, albumMembers, bytes, date, web } from './api';
 import type { Album, Page, Photo } from './api';
 import { Confirm, Empty, ErrorBox, FormModal, Icon, Modal, Preview } from './ui';
 import { emptyPhotoQuery, hasPhotoFilters, photoQueryParams } from '../../src/web/gallery-query';
+import { AppLink, CoverLink } from './AppLink';
 import { PhotoFilters } from './PhotoFilters';
 import { Download } from './Download';
 import { ShareDialog } from './Share';
@@ -1237,22 +1238,23 @@ export function Albums({
       <div className="album-grid">
         {visible.map((a) => (
           <article className="album-card" key={a.id}>
-            <button
+            <CoverLink
+              navigate={navigate}
               className="album-cover"
-              aria-label={`打开相册 ${a.albumName}`}
-              onClick={() => navigate(`/albums/${a.id}`)}
+              label={`打开相册 ${a.albumName}`}
+              href={`/albums/${a.id}`}
             >
               {a.albumThumbnailAssetId ? (
                 <Preview id={a.albumThumbnailAssetId} name={a.albumName} />
               ) : (
                 <Icon name="album" size={42} />
               )}
-            </button>
+            </CoverLink>
             <div className="album-meta">
-              <button className="album-open" onClick={() => navigate(`/albums/${a.id}`)}>
+              <AppLink navigate={navigate} className="button album-open" href={`/albums/${a.id}`}>
                 <strong>{a.albumName}</strong>
                 <span>{a.assetCount} 张照片</span>
-              </button>
+              </AppLink>
               <button
                 className="icon-button"
                 aria-label={`删除相册 ${a.albumName}`}

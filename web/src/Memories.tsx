@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { AppLink, CoverLink } from './AppLink';
 import { memoryDate } from '../../src/memory-date';
 import { api, web } from './api';
 import { Gallery } from './Gallery';
@@ -96,10 +97,10 @@ export function Memories({
   if (year)
     return (
       <>
-        <button className="memory-back" onClick={() => navigate('/memories/' + date)}>
+        <AppLink className="button memory-back" navigate={navigate} href={'/memories/' + date}>
           <Icon name="left" />
           返回往年今日
-        </button>
+        </AppLink>
         <Gallery
           key={date + ':' + year + ':' + timeZone}
           view="memories"
@@ -134,28 +135,34 @@ export function Memories({
             />
           </label>
           <button className="primary">查看这一天</button>
-          <button type="button" disabled={date === today} onClick={() => navigate('/memories')}>
+          <AppLink
+            className="button"
+            navigate={navigate}
+            href={date === today ? null : '/memories'}
+          >
             回到今天
-          </button>
+          </AppLink>
         </form>
         <div className="memory-days">
-          <button
-            disabled={!valid || date <= '0001-01-01'}
-            onClick={() => navigate('/memories/' + relativeDay(date, -1))}
+          <AppLink
+            className="button"
+            navigate={navigate}
+            href={!valid || date <= '0001-01-01' ? null : '/memories/' + relativeDay(date, -1)}
           >
             <Icon name="left" size={16} />
             前一天
-          </button>
+          </AppLink>
           <strong>
             {valid ? `${Number(date.slice(5, 7))} 月 ${Number(date.slice(8))} 日` : '请选择日期'}
           </strong>
-          <button
-            disabled={!valid || date >= today}
-            onClick={() => navigate('/memories/' + relativeDay(date, 1))}
+          <AppLink
+            className="button"
+            navigate={navigate}
+            href={!valid || date >= today ? null : '/memories/' + relativeDay(date, 1)}
           >
             后一天
             <Icon name="right" size={16} />
-          </button>
+          </AppLink>
         </div>
         <ErrorBox error={formError} />
         <p className="fine-print">
@@ -176,14 +183,12 @@ export function Memories({
           </p>
           <div className="memory-grid">
             {overview.years.map((group) => (
-              <a
+              <CoverLink
+                navigate={navigate}
                 className="memory-card"
+                label={`查看 ${group.year} 年的这一天，${group.count.toLocaleString()} 张照片`}
                 key={group.year}
                 href={`/memories/${date}/${group.year}`}
-                onClick={(event) => {
-                  event.preventDefault();
-                  navigate(`/memories/${date}/${group.year}`);
-                }}
               >
                 <div className="memory-cover">
                   <Preview id={group.coverId} name={`${group.year} 年的这一天`} />
@@ -196,7 +201,7 @@ export function Memories({
                   </div>
                   <Icon name="right" />
                 </div>
-              </a>
+              </CoverLink>
             ))}
           </div>
           {!loading && !error && overview.total === 0 && (

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { AppLink } from './AppLink';
 import { boundsKey, geoBounds, type GeoBounds, type GeoCluster, type MapView } from '../../src/geo';
 import { emptyPhotoQuery, photoQueryParams, hasPhotoFilters } from '../../src/web/gallery-query';
 import { api, web, type Album } from './api';
-import { readMap, saveMap, type MapSaved } from './map-state';
+import { mapAreaPath, readMap, saveMap, type MapSaved } from './map-state';
 import { MapCanvas, type MapViewport } from './MapCanvas';
 import { PhotoFilters } from './PhotoFilters';
 import { Gallery } from './Gallery';
@@ -61,9 +62,7 @@ export default function PhotoMap({
   const [gpsScope, setGpsScope] = useState<string | null>(null);
   const [fit, setFit] = useState<{ bounds: GeoBounds; nonce: number } | null>(null);
   const needsFit = useRef(!saved),
-    current = useRef(state),
     dataScope = useRef('');
-  current.current = state;
   const queryKey = photoQueryParams(state.query).toString();
   const scopeKey = `${state.mapView}:${state.albumId}:${queryKey}`;
   const viewportKey = viewport ? boundsKey(viewport.bounds) : '';
@@ -136,11 +135,9 @@ export default function PhotoMap({
         : { ...old, center: next.center, zoom: next.zoom },
     );
   }
-  function show(bounds: GeoBounds) {
-    saveMap(ownerId, entryKey, current.current);
-    navigate(
-      `/map/${state.mapView}/${state.mapView === 'album' ? state.albumId + '/' : ''}${encodeURIComponent(boundsKey(bounds))}`,
-    );
+  function openArea(path: string) {
+    saveMap(ownerId, entryKey, state);
+    navigate(path);
   }
   if (area) {
     let bounds: GeoBounds;
@@ -151,10 +148,10 @@ export default function PhotoMap({
     }
     return (
       <>
-        <button className="memory-back" onClick={() => navigate('/map')}>
+        <AppLink navigate={navigate} className="button memory-back" href="/map">
           <Icon name="left" />
           返回地图
-        </button>
+        </AppLink>
         <Gallery
           view="map"
           albumId={albumId}
@@ -253,13 +250,17 @@ export default function PhotoMap({
               ? `${data.total.toLocaleString()} 张照片有 GPS 信息 · 当前区域 ${data.visible.toLocaleString()} 张`
               : '等待地图加载'}
         </p>
-        <button
-          className="primary"
-          disabled={loading || !!error || !data?.visible || !viewport}
-          onClick={() => viewport && show(viewport.bounds)}
+        <AppLink
+          className="button primary"
+          navigate={openArea}
+          href={
+            loading || error || !data?.visible || !viewport
+              ? null
+              : mapAreaPath(state, viewport.bounds)
+          }
         >
           查看此区域的照片{!loading && data ? `（${data.visible}）` : ''}
-        </button>
+        </AppLink>
       </div>
       <p id="map-interaction-hint" className="fine-print">
         拖动地图查看其他区域，使用 + / −
@@ -299,9 +300,13 @@ export default function PhotoMap({
             <button onClick={() => setFit({ bounds: selected.bounds, nonce: Date.now() })}>
               放大此位置
             </button>
-            <button className="primary" onClick={() => show(selected.bounds)}>
+            <AppLink
+              className="button primary"
+              navigate={openArea}
+              href={mapAreaPath(state, selected.bounds)}
+            >
               浏览此处照片
-            </button>
+            </AppLink>
           </section>
         )}
       </div>
