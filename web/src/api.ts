@@ -41,6 +41,7 @@ const labels: Record<string, string> = {
   tag: '标签',
   tagAction: '标签操作',
   rating: '评分',
+  hasCoordinates: 'GPS 筛选',
   downloadId: '下载任务',
   attempt: '下载尝试',
   days: '有效期',

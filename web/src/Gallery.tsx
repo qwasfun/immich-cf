@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, albumMembers, bytes, date, web } from './api';
 import type { Album, Page, Photo } from './api';
 import { Confirm, Empty, ErrorBox, FormModal, Icon, Modal, Preview } from './ui';
@@ -11,7 +11,14 @@ import { useTimeline } from './useTimeline';
 import type { MapGalleryScope } from './useTimeline';
 import { TimelineNav } from './TimelineNav';
 import type { TimelineAnchor } from './timeline-state';
-import { PhotoMetadataInfo, EditPhotoMetadata, CorrectPhotoTime } from './PhotoMetadata';
+import { hasPhotoCoordinates } from '../../src/photo-info';
+import { reconcilePhotoLocations } from './photo-selection';
+import {
+  PhotoMetadataInfo,
+  EditPhotoMetadata,
+  CorrectPhotoTime,
+  type ReportLocation,
+} from './PhotoMetadata';
 import { PhotoViewer, type ViewerMove } from './PhotoViewer';
 import { usePhotoSelection } from './usePhotoSelection';
 import { AlbumTransfer, type AlbumSnapshot } from './AlbumTransfer';
@@ -215,6 +222,7 @@ export function Picker({
 
 function Viewer({
   photo,
+  reportLocation,
   previous,
   next,
   close,
@@ -234,6 +242,7 @@ function Viewer({
   labels,
 }: {
   photo: Photo;
+  reportLocation?: ReportLocation;
   previous?: ViewerMove;
   next?: ViewerMove;
   close: () => void;
@@ -378,7 +387,11 @@ function Viewer({
                 </>
               )}
             </dl>
-            <PhotoMetadataInfo key={photo.id + ':' + photo.fileCreatedAt} id={photo.id} />
+            <PhotoMetadataInfo
+              key={photo.id + ':' + photo.fileCreatedAt}
+              id={photo.id}
+              report={reportLocation}
+            />
           </aside>
         ) : undefined
       }
@@ -492,6 +505,24 @@ export function Gallery({
     [dialog, setDialog] = useState(''),
     [targets, setTargets] = useState<string[]>([]),
     [busy, setBusy] = useState(false);
+  const [locations, setLocations] = useState(new Map<string, boolean>());
+  const rememberLocation = useCallback<ReportLocation>((photo) => {
+    setLocations((current) => new Map(current).set(photo.id, hasPhotoCoordinates(photo)));
+  }, []);
+  const reportLocation = query.hasCoordinates === 'all' ? undefined : rememberLocation;
+  // Keep the current viewer open, even if reading its EXIF changes membership.
+  // Reconcile all photos viewed before restoring the list and month counts.
+  useLayoutEffect(() => {
+    if (opened || !locations.size) return;
+    const change = reconcilePhotoLocations(query.hasCoordinates, locations, selected, targets);
+    setLocations(new Map());
+    if (change) {
+      // A late extraction can invalidate a batch confirmation opened after closing the viewer.
+      if (change.dismissAction) close();
+      setSelected(change.selected);
+      timeline.refreshAfterExclusion(change.excluded, viewerAnchor.current);
+    }
+  }, [opened, locations, query.hasCoordinates]);
   const [gridDensity, setGridDensity] = useState<'compact' | 'standard' | 'large'>('standard');
   const [gridAspect, setGridAspect] = useState<'square' | 'ratio'>('square');
   const title = location
@@ -664,7 +695,10 @@ export function Gallery({
     setSelected(new Set());
     changed(message);
   };
-  const close = () => setDialog('');
+  function close() {
+    setDialog('');
+    setTargets([]);
+  }
   return (
     <div ref={timeline.root} className={timeline.enabled ? 'timeline-gallery' : undefined}>
       <div className="page-heading">
@@ -736,6 +770,7 @@ export function Gallery({
         initialQuery={query}
         disabled={busy}
         trash={view === 'trash'}
+        locatedOnly={view === 'map'}
         extraActions={
           <div className="gallery-view-controls" role="group" aria-label="视图布局控制">
             <div className="segmented-control" role="group" aria-label="网格大小">
@@ -991,6 +1026,7 @@ export function Gallery({
       {opened && (
         <Viewer
           photo={opened}
+          reportLocation={reportLocation}
           close={closePhoto}
           loading={loading}
           error={error}
@@ -1025,6 +1061,7 @@ export function Gallery({
       {dialog === 'edit-photo' && (
         <EditPhotoMetadata
           id={targets[0]!}
+          report={reportLocation}
           close={close}
           changed={(text) => {
             setOpened(null);

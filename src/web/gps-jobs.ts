@@ -7,7 +7,7 @@ import { field, only, sameOrigin, uuid } from './common';
 import { galleryScope, galleryState, readGalleryState } from './gallery-scope';
 import { gpsGuard, gpsMutation, gpsStatus, ownedGpsJob, type GpsJobRow } from './gps-job-store';
 import { readPhotoExif } from './photo-extraction';
-import type { PhotoExif } from '../photo-info';
+import { hasPhotoCoordinates, type PhotoExif } from '../photo-info';
 
 const unread = "COALESCE(json_extract(a.photo_metadata,'$.extracted'),0)<>1";
 function sourceScope(value: unknown, identity: Identity) {
@@ -45,17 +45,6 @@ async function plan(db: D1Database, identity: Identity, scope: ReturnType<typeof
         ] ?? '照片'),
   };
 }
-const validGps = (row: Asset) => {
-  const value = photoExifDto(row);
-  return (
-    typeof value.latitude === 'number' &&
-    Number.isFinite(value.latitude) &&
-    Math.abs(value.latitude) <= 90 &&
-    typeof value.longitude === 'number' &&
-    Number.isFinite(value.longitude) &&
-    Math.abs(value.longitude) <= 180
-  );
-};
 async function assetSnapshot(db: D1Database, owner: string, id: string) {
   const [version, rows] = await db.batch([
     db
@@ -209,7 +198,7 @@ async function step(request: Request, env: Env, identity: Identity, job: GpsJobR
     record.extracted = true;
     record.source = exif;
     const metadata = JSON.stringify(record),
-      located = validGps({ ...found.row, photo_metadata: metadata });
+      located = hasPhotoCoordinates(photoExifDto({ ...found.row, photo_metadata: metadata }));
     try {
       await finish(db, identity, job, id, 'done', located ? 'gps' : 'noGps', null, null, {
         version: found.version,

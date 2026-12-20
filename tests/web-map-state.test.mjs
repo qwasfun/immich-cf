@@ -35,7 +35,16 @@ const saved = {
   mapView: 'library',
   albumId: '',
   basemap: false,
-  query: { q: '海边', from: '', to: '', type: 'all', order: 'newest', tag: '', rating: 'all' },
+  query: {
+    q: '海边',
+    from: '',
+    to: '',
+    type: 'all',
+    order: 'newest',
+    tag: '',
+    rating: 'all',
+    hasCoordinates: 'all',
+  },
 };
 test('地图位置和筛选按账号/历史条目保存，退出和切换账号清除', () => {
   globalThis.sessionStorage = new Storage();

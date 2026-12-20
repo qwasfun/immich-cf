@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GpsFailure, GpsJob, GpsPlan } from '../../src/gps-job-info';
 import { api, web } from './api';
+import { gpsReaderRequests } from './gps-reader-requests';
 import { ErrorBox, Modal } from './ui';
 
 const root = web + '/gps-jobs';
@@ -16,6 +17,8 @@ function scopeText(scope: string, sourceName?: string) {
     filters = [];
   if (params.get('q')) filters.push('文件名：' + params.get('q'));
   if (params.get('tag')) filters.push('标签：' + params.get('tag'));
+  if (params.get('hasCoordinates') === 'false') filters.push('无 GPS');
+  if (params.get('hasCoordinates') === 'true') filters.push('有 GPS');
   if (params.get('type'))
     filters.push(
       '照片类型：' +
@@ -36,7 +39,7 @@ function scopeText(scope: string, sourceName?: string) {
   return [sourceName ?? sourceNames[params.get('mapView') ?? 'library'], ...filters].join(' · ');
 }
 export function GpsReader({
-  scope,
+  scope: baseScope,
   close,
   updated,
 }: {
@@ -44,6 +47,8 @@ export function GpsReader({
   close: () => void;
   updated: () => void;
 }) {
+  const [missingOnly, setMissingOnly] = useState(false);
+  const scope = missingOnly ? baseScope + '&hasCoordinates=false' : baseScope;
   const [job, setJob] = useState<GpsJob | null>(null),
     [plan, setPlan] = useState<GpsPlan | null>(null);
   const [error, setError] = useState(''),
@@ -55,25 +60,30 @@ export function GpsReader({
     generation = useRef(0),
     controller = useRef(new AbortController());
   const latestUpdated = useRef(updated);
-  const loadVersion = useRef(0);
+  const [requests] = useState(() => gpsReaderRequests({ setJob, setPlan, setError, setLoading }));
+  const pending = busy || loading;
+  const idle = !pending && !working;
   latestUpdated.current = updated;
   const [clock, setClock] = useState(Date.now());
   useEffect(() => {
     live.current = true;
     controller.current = new AbortController();
     const timer = window.setInterval(() => setClock(Date.now()), 1000);
-    void load();
     return () => {
       live.current = false;
+      requests.invalidate();
       running.current = false;
       generation.current++;
       controller.current.abort();
       clearInterval(timer);
     };
   }, []);
+  useEffect(() => {
+    void load();
+  }, [scope]);
   // A paused/closed tab can still have one request finishing. Show its committed result.
   useEffect(() => {
-    if (working || !job || job.leaseUntil <= clock) return;
+    if (!idle || !job || job.leaseUntil <= clock) return;
     const abort = new AbortController();
     api<GpsJob>(root + '/' + job.id, 'GET', undefined, abort.signal)
       .then((result) => {
@@ -83,41 +93,18 @@ export function GpsReader({
         /* The explicit refresh retains the specific error if connectivity is lost. */
       });
     return () => abort.abort();
-  }, [clock, working, job?.id, job?.leaseUntil]);
-  async function refreshPlan() {
-    const result = await api<GpsPlan>(root + '/preview?' + scope);
-    if (live.current) setPlan(result);
+  }, [clock, idle, job?.id, job?.leaseUntil]);
+  function preview() {
+    return api<GpsPlan>(root + '/preview?' + scope);
   }
-  async function load() {
-    const version = ++loadVersion.current;
-    setLoading(true);
-    setError('');
-    try {
-      const [latest, preview] = await Promise.allSettled([
-        api<GpsJob | null>(root),
-        api<GpsPlan>(root + '/preview?' + scope),
-      ]);
-      if (live.current && version === loadVersion.current) {
-        if (latest.status === 'fulfilled') setJob(latest.value);
-        setPlan(preview.status === 'fulfilled' ? preview.value : null);
-        const errors = [latest, preview].flatMap((result) =>
-          result.status === 'rejected' ? [(result.reason as Error).message] : [],
-        );
-        if (errors.length) setError([...new Set(errors)].join('；'));
-      }
-    } catch (e) {
-      if (live.current && version === loadVersion.current) setError((e as Error).message);
-    } finally {
-      if (live.current && version === loadVersion.current) setLoading(false);
-    }
+  function load() {
+    return requests.load(api<GpsJob | null>(root), preview());
   }
   async function run(start: GpsJob) {
     if (running.current) return;
     const token = ++generation.current;
     running.current = true;
     setWorking(true);
-    setPlan(null);
-    setError('');
     let next = start;
     try {
       while (
@@ -160,7 +147,7 @@ export function GpsReader({
         running.current = false;
         setWorking(false);
         latestUpdated.current();
-        void refreshPlan().catch(() => {
+        void requests.refreshPlan(preview()).catch(() => {
           /* The existing job remains usable; refresh can retry the plan. */
         });
       }
@@ -172,9 +159,9 @@ export function GpsReader({
     setWorking(false);
   }
   async function start() {
-    if (!plan) return;
+    if (!idle || !plan || plan.scope !== scope) return;
     setBusy(true);
-    setError('');
+    requests.beginCommand();
     try {
       const created = await api<GpsJob>(root, 'POST', { scope, version: plan.version });
       if (live.current) {
@@ -196,11 +183,10 @@ export function GpsReader({
     }
   }
   async function command(action: string, ids?: string[]) {
-    if (!job) return;
+    if (!job || pending) return;
     stopLocal();
     setBusy(true);
-    setPlan(null);
-    setError('');
+    requests.beginCommand();
     try {
       const result = await api<GpsJob>(root + '/' + job.id, 'PATCH', {
         action,
@@ -211,7 +197,7 @@ export function GpsReader({
       if (action === 'resume' || action === 'retry') void run(result);
       else {
         latestUpdated.current();
-        void refreshPlan().catch(() => {});
+        void requests.refreshPlan(preview()).catch(() => {});
       }
     } catch (e) {
       if (live.current) {
@@ -228,7 +214,7 @@ export function GpsReader({
     }
   }
   async function moreFailures() {
-    if (!job?.nextFailure) return;
+    if (!idle || !job?.nextFailure) return;
     setBusy(true);
     setError('');
     try {
@@ -245,7 +231,8 @@ export function GpsReader({
     }
   }
   const active = job && ['running', 'paused'].includes(job.state),
-    leased = !!job && job.leaseUntil > clock;
+    leased = !!job && job.leaseUntil > clock,
+    canPlan = !active && !working;
   const retryable =
     !!job && job.failed > 0 && ['paused', 'complete'].includes(job.state) && !leased && !working;
   return (
@@ -266,7 +253,7 @@ export function GpsReader({
         <p className="fine-print">
           保留手动修正或清除的位置、描述及拍摄时间，不修改原件。无可用定位也会记为读取完成。关闭面板或页面只停止本页继续请求，在途读取可能完成；重新打开可恢复服务端进度。
         </p>
-        <ErrorBox error={error} retry={working ? undefined : () => void load()} />
+        <ErrorBox error={error} retry={idle ? () => void load() : undefined} />
         {loading && <p role="status">正在读取任务进度与待处理数量…</p>}
         {job && (
           <section className="gps-progress" aria-label="GPS 读取进度">
@@ -315,14 +302,14 @@ export function GpsReader({
             )}
             <div className="gps-actions">
               {working ? (
-                <button disabled={busy} onClick={() => void command('pause')}>
+                <button disabled={pending} onClick={() => void command('pause')}>
                   暂停读取
                 </button>
               ) : (
                 active && (
                   <button
                     className="primary"
-                    disabled={busy || loading}
+                    disabled={pending}
                     onClick={() => void command('resume')}
                   >
                     {leased ? '等待结果并继续' : '继续读取'}
@@ -330,19 +317,38 @@ export function GpsReader({
                 )
               )}
               {active && (
-                <button disabled={busy} onClick={() => void command('cancel')}>
+                <button disabled={pending} onClick={() => void command('cancel')}>
                   结束任务
                 </button>
               )}
               {retryable && (
-                <button className="primary" disabled={busy} onClick={() => void command('retry')}>
+                <button
+                  className="primary"
+                  disabled={pending}
+                  onClick={() => void command('retry')}
+                >
                   重试全部失败（{job.failed}）{job.pending ? '并继续' : ''}
                 </button>
               )}
             </div>
           </section>
         )}
-        {!active && plan && (
+        {canPlan && (
+          <label className="checkbox-field">
+            <input
+              type="checkbox"
+              checked={missingOnly}
+              disabled={!idle}
+              onChange={(event) => {
+                // Lock actions in the same render as the checkbox, before the scope effect runs.
+                setLoading(true);
+                setMissingOnly(event.target.checked);
+              }}
+            />
+            只读取当前无 GPS 的照片
+          </label>
+        )}
+        {canPlan && plan?.scope === scope && (
           <section className="gps-new-task">
             <h3>{job ? '按当前筛选开始新任务' : '准备读取'}</h3>
             <p className="muted">当前范围：{scopeText(scope, plan.sourceName)}</p>
@@ -356,7 +362,7 @@ export function GpsReader({
             )}
             <button
               className="primary"
-              disabled={!plan.count || busy || loading}
+              disabled={!plan.count || !idle}
               onClick={() => void start()}
             >
               开始读取{plan.count ? ` ${plan.count} 张` : ''}
@@ -374,7 +380,7 @@ export function GpsReader({
                   <small>已尝试 {failure.tries} 次</small>
                 </div>
                 <button
-                  disabled={!retryable || busy}
+                  disabled={!retryable || pending}
                   onClick={() => void command('retry', [failure.id])}
                 >
                   重试这张
@@ -382,7 +388,7 @@ export function GpsReader({
               </div>
             ))}
             {job.nextFailure && (
-              <button disabled={working || busy} onClick={() => void moreFailures()}>
+              <button disabled={!idle} onClick={() => void moreFailures()}>
                 加载更多失败照片
               </button>
             )}
@@ -390,7 +396,7 @@ export function GpsReader({
         )}
       </div>
       <footer className="modal-actions">
-        <button disabled={busy || working} onClick={() => void load()}>
+        <button disabled={!idle} onClick={() => void load()}>
           刷新进度
         </button>
         <button

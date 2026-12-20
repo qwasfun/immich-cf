@@ -1133,6 +1133,119 @@ async function locate(photo, latitude, longitude, overrides = {}) {
     .run();
 }
 
+test('GPS 筛选按有效坐标区分零值、空值、未提取和手动修改，绑定游标及月份统计', async () => {
+  const u = await user(),
+    zero = await seed(u),
+    manual = await seed(u),
+    cleared = await seed(u),
+    unread = await seed(u),
+    partial = await seed(u),
+    invalid = await seed(u),
+    archived = await seed(u);
+  await locate(zero, 0, 0);
+  await locate(manual, null, null, { latitude: -90, longitude: 180 });
+  await locate(cleared, 30, 120, { latitude: null, longitude: null });
+  await locate(partial, 0, undefined);
+  await locate(invalid, '0', 0);
+  await db.prepare('UPDATE assets SET archived=1 WHERE id=?').bind(archived.id).run();
+  await seed(await user());
+
+  const list = async (query) => {
+    const response = await call(root + '/assets?' + query, u);
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const present = await list('hasCoordinates=true');
+  assert.deepEqual(new Set(present.items.map((p) => p.id)), new Set([zero.id, manual.id]));
+  assert.equal((await list('hasCoordinates=all')).items.length, 6);
+  assert.equal((await list('view=archive&hasCoordinates=false')).items[0].id, archived.id);
+  assert.equal((await list('view=map&hasCoordinates=false')).items.length, 0);
+
+  const query = 'hasCoordinates=false&type=jpeg&order=oldest';
+  const first = await list(query + '&limit=2');
+  assert.equal(first.items.length, 2);
+  assert.ok(first.nextCursor);
+  const cursor = '&cursor=' + encodeURIComponent(first.nextCursor);
+  const next = await list(query + cursor);
+  assert.deepEqual(
+    new Set([...first.items, ...next.items].map((p) => p.id)),
+    new Set([cleared.id, unread.id, partial.id, invalid.id]),
+  );
+  assert.equal((await call(root + '/assets?type=jpeg&order=oldest' + cursor, u)).status, 400);
+  const bucket = await (await call(root + '/timeline?' + query, u)).json();
+  assert.deepEqual(
+    bucket.months.map((m) => m.count),
+    [4],
+  );
+  for (const value of ['yes', '', 'false&hasCoordinates=true']) {
+    const rejected = await call(root + '/assets?hasCoordinates=' + value, u);
+    assert.equal(rejected.status, 400);
+    assert.equal((await rejected.json()).errors[0].path[0], 'hasCoordinates');
+  }
+});
+
+test('详情提取坐标后，原照片退出无 GPS 列表和月份计数，旧定位锚点可恢复', async () => {
+  const u = await user();
+  const photo = await seed(u, photoJpeg());
+  const path = root + '/assets/' + photo.id + '/metadata';
+  async function read(route) {
+    const response = await call(root + route, u);
+    assert.equal(response.status, 200);
+    return response.json();
+  }
+  const before = await read('/assets?hasCoordinates=false');
+  assert.deepEqual(
+    before.items.map((p) => p.id),
+    [photo.id],
+  );
+  const original = await read('/timeline?hasCoordinates=false');
+  assert.deepEqual(
+    original.months.map((m) => m.count),
+    [1],
+  );
+  const details = await (await call(path, u)).json();
+  const response = await call(path + '/extract', u, 'POST', { version: details.version });
+  assert.equal(response.status, 200);
+  const anchor = new URLSearchParams({
+    anchorId: photo.id,
+    anchorTime: before.items[0].fileCreatedAt,
+  });
+  const after = await read('/assets?hasCoordinates=false&' + anchor);
+  const months = await read('/timeline?hasCoordinates=false');
+  assert.notEqual(after.version, before.version);
+  assert.equal(after.version, months.version);
+  assert.deepEqual(after.items, []);
+  assert.deepEqual(months.months, []);
+  const located = await read('/assets?hasCoordinates=true');
+  assert.deepEqual(
+    located.items.map((p) => p.id),
+    [photo.id],
+  );
+});
+
+test('GPS 批量读取按缺少坐标筛选，已有手动定位和已提取照片不入队', async () => {
+  const u = await user(),
+    manual = await seed(u),
+    unread = await seed(u, photoJpeg());
+  await locate(await seed(u), null, null);
+  await db
+    .prepare('UPDATE assets SET photo_metadata=? WHERE id=?')
+    .bind(JSON.stringify({ overrides: { latitude: 0, longitude: 0 } }), manual.id)
+    .run();
+  const query = 'mapView=library&hasCoordinates=false';
+  assert.equal((await gpsPlan(u)).count, 2);
+  assert.equal((await gpsPlan(u, query)).count, 1);
+  const job = await gpsStart(u, query);
+  assert.equal(job.total, 1);
+  assert.equal(job.scope, query);
+  const done = await gpsStep(u, job.id);
+  assert.equal(done.located, 1);
+  const metadata = await (await call(root + '/assets/' + unread.id + '/metadata', u)).json();
+  assert.equal(metadata.extracted, true);
+  assert.equal((await gpsPlan(u, query)).count, 0);
+  assert.equal((await gpsPlan(u, 'mapView=library&hasCoordinates=true')).count, 1);
+});
+
 test('地图按有效 GPS 读取，手动覆盖优先且显式清除不回退；零坐标、归档和 Live Photo 主体保留', async () => {
   const u = await user(),
     other = await user();

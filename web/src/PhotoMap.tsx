@@ -233,7 +233,11 @@ export default function PhotoMap({
         onToggle={(event) => setFiltersOpen(event.currentTarget.open)}
       >
         <summary>搜索、筛选与排序{hasPhotoFilters(state.query) ? '（已应用）' : ''}</summary>
-        <PhotoFilters initialQuery={state.query} apply={(query) => setState({ ...state, query })} />
+        <PhotoFilters
+          locatedOnly
+          initialQuery={state.query}
+          apply={(query) => setState({ ...state, query })}
+        />
       </details>
       {state.mapView === 'photos' &&
         (state.query.q || state.query.tag || state.query.rating !== 'all') && (
